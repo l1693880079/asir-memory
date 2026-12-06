@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>AGY 忆枢 · 星云记忆大脑中心</title>
+  <style>
+    :root {
+      --bg: #040712;
+      --panel: rgba(11, 18, 36, 0.84);
+      --panel-border: rgba(148, 163, 184, 0.18);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --working: #22d3ee;
+      --episodic: #fbbf24;
+      --semantic: #60a5fa;
+      --procedural: #c084fc;
+      --dormant: #64748b;
+      --pending: #fb7185;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #0d1633 0%, #050916 58%, #02040a 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+      user-select: none;
+    }
+    #nebula {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none;
+    }
+    /* Top HUD */
+    .hud-top {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+      padding: calc(env(safe-area-inset-top, 8px) + 10px) 14px 8px;
+      pointer-events: none;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .hud-row {
+      display: flex; align-items: center; gap: 8px; pointer-events: auto;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--panel); border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      padding: 7px 12px; border-radius: 999px; flex-shrink: 0;
+    }
+    .brand-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: radial-gradient(circle, #fff 0%, #38bdf8 55%, #818cf8 100%);
+      box-shadow: 0 0 12px #38bdf8;
+      animation: pulse 2.4s infinite ease-in-out;
+    }
+    @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.35);opacity:.65} }
+    .brand-title { font-size: 13px; font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
+    .search-wrap {
+      flex: 1; display: flex; align-items: center;
+      background: var(--panel); border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-radius: 999px; padding: 0 12px; height: 36px;
+    }
+    .search-wrap input {
+      width: 100%; background: transparent; border: none; outline: none;
+      color: var(--text); font-size: 13px;
+    }
+    .search-wrap input::placeholder { color: var(--muted); }
+    .clear-btn {
+      background: none; border: none; color: var(--muted); font-size: 15px; cursor: pointer; padding: 2px 4px; display: none;
+    }
+    /* Filter pills */
+    .pills {
+      display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; padding-bottom: 2px;
+    }
+    .pills::-webkit-scrollbar { display: none; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 500;
+      background: rgba(15, 23, 42, 0.72); border: 1px solid var(--panel-border);
+      color: var(--muted); cursor: pointer; white-space: nowrap; transition: all .18s;
+      backdrop-filter: blur(10px);
+    }
+    .pill .dot { width: 7px; height: 7px; border-radius: 50%; }
+    .pill.active {
+      color: #fff; border-color: rgba(56, 189, 248, 0.7);
+      background: rgba(30, 58, 138, 0.55); box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+    }
+    /* Floating zoom controls */
+    .zoom-box {
+      position: fixed; right: 14px; top: 50%; transform: translateY(-50%); z-index: 15;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .icon-btn {
+      width: 36px; height: 36px; border-radius: 12px;
+      background: var(--panel); border: 1px solid var(--panel-border);
+      color: var(--text); font-size: 16px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(12px);
+    }
+    .icon-btn:active { transform: scale(0.94); }
+    /* Bottom dock */
+    .dock {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: calc(env(safe-area-inset-bottom, 8px) + 12px); z-index: 20;
+      display: flex; align-items: center; gap: 8px;
+      background: var(--panel); border: 1px solid var(--panel-border);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      padding: 7px 10px; border-radius: 999px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      max-width: calc(100vw - 24px);
+    }
+    .dock-btn {
+      border: none; border-radius: 999px; padding: 8px 13px;
+      font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+      color: var(--text); background: rgba(30, 41, 59, 0.85); transition: all .16s;
+    }
+    .dock-btn.primary {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
+    }
+    .dock-btn:active { transform: scale(0.95); }
+    /* Telemetry badge */
+    .telemetry {
+      position: fixed; left: 14px; bottom: calc(env(safe-area-inset-bottom, 8px) + 68px); z-index: 15;
+      font-size: 11px; color: var(--muted); pointer-events: none;
+      background: rgba(4, 7, 18, 0.55); padding: 4px 9px; border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    /* Bottom Sheet / Modals */
+    .sheet-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.55); z-index: 40;
+      display: none; align-items: flex-end; justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    .sheet-backdrop.open { display: flex; }
+    .sheet {
+      width: 100%; max-width: 560px; max-height: 82vh; overflow-y: auto;
+      background: rgba(10, 16, 33, 0.96); border: 1px solid rgba(148, 163, 184, 0.22);
+      border-bottom: none; border-radius: 22px 22px 0 0;
+      padding: 16px 18px calc(env(safe-area-inset-bottom, 12px) + 18px);
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.65);
+      user-select: text;
+    }
+    .sheet-handle {
+      width: 40px; height: 4px; border-radius: 4px; background: rgba(148, 163, 184, 0.35);
+      margin: 0 auto 12px;
+    }
+    .sheet-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .sheet-title { font-size: 16px; font-weight: 700; margin: 0; line-height: 1.35; }
+    .close-x {
+      background: rgba(30, 41, 59, 0.8); border: none; color: var(--muted);
+      width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 15px; flex-shrink: 0;
+    }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+    .badge {
+      font-size: 11px; padding: 3px 9px; border-radius: 999px;
+      background: rgba(30, 41, 59, 0.9); border: 1px solid var(--panel-border); color: var(--text);
+    }
+    .content-box {
+      background: rgba(15, 23, 42, 0.72); border: 1px solid var(--panel-border);
+      border-radius: 12px; padding: 12px; font-size: 13.5px; line-height: 1.65;
+      color: #f1f5f9; white-space: pre-wrap; margin: 10px 0;
+    }
+    .ret-bar-wrap { margin: 10px 0; }
+    .ret-label { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-bottom: 5px; }
+    .ret-bar { height: 7px; border-radius: 999px; background: rgba(51, 65, 85, 0.7); overflow: hidden; }
+    .ret-fill { height: 100%; border-radius: 999px; transition: width .35s; }
+    .neighbors { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+    .neighbor-chip {
+      font-size: 11.5px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+      background: rgba(30, 58, 138, 0.42); border: 1px solid rgba(96, 165, 250, 0.35); color: #bfdbfe;
+    }
+    .actions-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .act-btn {
+      flex: 1; min-width: 90px; padding: 9px 10px; border-radius: 11px; border: 1px solid var(--panel-border);
+      background: rgba(30, 41, 59, 0.9); color: var(--text); font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .act-btn.good { background: rgba(14, 165, 233, 0.22); border-color: rgba(56, 189, 248, 0.55); color: #7dd3fc; }
+    .act-btn.warn { background: rgba(245, 158, 11, 0.2); border-color: rgba(251, 191, 36, 0.5); color: #fde68a; }
+    .act-btn.danger { background: rgba(244, 63, 94, 0.18); border-color: rgba(251, 113, 133, 0.45); color: #fda4af; }
+    /* Form */
+    .field { margin-bottom: 11px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+    .field input[type="text"], .field textarea, .field select {
+      width: 100%; background: rgba(15, 23, 42, 0.88); border: 1px solid var(--panel-border);
+      border-radius: 10px; padding: 9px 11px; color: var(--text); font-size: 13.5px; outline: none;
+    }
+    .field textarea { min-height: 88px; resize: vertical; font-family: inherit; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+    .stat-card {
+      background: rgba(15, 23, 42, 0.78); border: 1px solid var(--panel-border);
+      border-radius: 12px; padding: 10px; text-align: center;
+    }
+    .stat-val { font-size: 20px; font-weight: 800; color: #38bdf8; }
+    .stat-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .toast {
+      position: fixed; top: 96px; left: 50%; transform: translateX(-50%) translateY(-10px);
+      background: rgba(15, 23, 42, 0.94); border: 1px solid rgba(56, 189, 248, 0.5);
+      color: #e0f2fe; padding: 8px 16px; border-radius: 999px; font-size: 12.5px;
+      z-index: 60; opacity: 0; pointer-events: none; transition: all .22s;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <canvas id="nebula"></canvas>
+
+  <div class="hud-top">
+    <div class="hud-row">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-title">AGY 忆枢 · 星云大脑</span>
+      </div>
+      <div class="search-wrap">
+        <input id="searchInput" type="text" placeholder="搜索记忆星云（中/英混合 + 联想扩散）..." />
+        <button id="clearSearch" class="clear-btn" title="清除">✕</button>
+      </div>
+    </div>
+    <div class="pills" id="filterPills">
+      <button class="pill active" data-filter="all">全部星云</button>
+      <button class="pill" data-filter="working"><span class="dot" style="background:var(--working)"></span>工作记忆</button>
+      <button class="pill" data-filter="episodic"><span class="dot" style="background:var(--episodic)"></span>情景记忆</button>
+      <button class="pill" data-filter="semantic"><span class="dot" style="background:var(--semantic)"></span>语义记忆</button>
+      <button class="pill" data-filter="procedural"><span class="dot" style="background:var(--procedural)"></span>程序记忆</button>
+      <button class="pill" data-filter="dormant"><span class="dot" style="background:var(--dormant)"></span>沉睡区</button>
+      <button class="pill" data-filter="pending"><span class="dot" style="background:var(--pending)"></span>待审核</button>
+    </div>
+  </div>
+
+  <div class="zoom-box">
+    <button class="icon-btn" id="btnZoomIn" title="放大">+</button>
+    <button class="icon-btn" id="btnZoomOut" title="缩小">−</button>
+    <button class="icon-btn" id="btnReset" title="重置视角">◎</button>
+  </div>
+
+  <div class="telemetry" id="telemetry">星云加载中...</div>
+
+  <div class="dock">
+    <button class="dock-btn primary" id="btnAdd">+ 写入记忆</button>
+    <button class="dock-btn" id="btnConsolidate">🌙 睡眠巩固</button>
+    <button class="dock-btn" id="btnStats">📊 脑区仪表盘</button>
+  </div>
+
+  <!-- Node Detail Sheet -->
+  <div class="sheet-backdrop" id="detailModal">
+    <div class="sheet" id="detailContent"></div>
+  </div>
+
+  <!-- Add Memory Sheet -->
+  <div class="sheet-backdrop" id="addModal">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 class="sheet-title">写入新记忆节点</h3>
+        <button class="close-x" onclick="closeModal('addModal')">✕</button>
+      </div>
+      <div style="margin-top:12px;">
+        <div class="field">
+          <label>标题（简明概括）</label>
+          <input id="inTitle" type="text" placeholder="例如：项目部署端口与密钥习惯" />
+        </div>
+        <div class="field">
+          <label>记忆内容</label>
+          <textarea id="inContent" placeholder="输入具体事实、偏好、事件或工作流..."></textarea>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>人类记忆脑区</label>
+            <select id="inLayer">
+              <option value="semantic">语义记忆（稳定知识/偏好）</option>
+              <option value="episodic">情景记忆（事件/会话记录）</option>
+              <option value="procedural">程序记忆（工作流/技能）</option>
+              <option value="working">工作记忆（48h 短期缓冲）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>重要度：<span id="impVal">0.75</span></label>
+            <input id="inImportance" type="range" min="0.1" max="1.0" step="0.05" value="0.75" style="width:100%;margin-top:8px;" />
+          </div>
+        </div>
+        <div class="field">
+          <label>标签（逗号分隔，用于自动生长突触关联）</label>
+          <input id="inTags" type="text" placeholder="例如：偏好, android, 省额度" />
+        </div>
+        <div class="field" style="display:flex;gap:16px;align-items:center;">
+          <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--text);">
+            <input id="inPin" type="checkbox" /> 钉选防遗忘（保持率锁定 100%）
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;margin:0;color:var(--text);">
+            <input id="inPending" type="checkbox" /> 进入待审核区
+          </label>
+        </div>
+        <button class="dock-btn primary" style="width:100%;padding:11px;border-radius:12px;" id="btnSubmitAdd">注入星云大脑</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats Dashboard Sheet -->
+  <div class="sheet-backdrop" id="statsModal">
+    <div class="sheet" id="statsContent"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const LAYER_META = {
+      working:    { name: '工作记忆', color: '#22d3ee', lobe: [ 0.72, -0.45,  0.42] },
+      episodic:   { name: '情景记忆', color: '#fbbf24', lobe: [-0.72, -0.35,  0.45] },
+      semantic:   { name: '语义记忆', color: '#60a5fa', lobe: [-0.35,  0.55, -0.45] },
+      procedural: { name: '程序记忆', color: '#c084fc', lobe: [ 0.45,  0.52, -0.42] },
+    };
+    const STATUS_NAME = { active: '活跃', dormant: '沉睡区', pending: '待审核', superseded: '已演化归档' };
+
+    const canvas = document.getElementById('nebula');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, DPR = 1;
+
+    let rawGraph = { nodes: [], edges: [], stats: {} };
+    let simNodes = [];
+    let simMap = new Map();
+    let activeFilter = 'all';
+    let matchedIds = null;
+    let selectedId = null;
+
+    // 3D Camera
+    let rotY = 0.3, rotX = 0.22, zoom = 1.0;
+    let autoSpin = true;
+    let dragging = false, moved = false, lastX = 0, lastY = 0;
+    let pulses = [];
+
+    // Background stars & nebula clouds
+    const stars = Array.from({ length: 170 }, () => ({
+      x: Math.random(), y: Math.random(), r: Math.random() * 1.4 + 0.3,
+      a: Math.random() * 0.65 + 0.15, sp: Math.random() * 0.015 + 0.004
+    }));
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    function resize() {
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = W * DPR; canvas.height = H * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function hashNum(str, salt = 1) {
+      let h = 2166136261 ^ salt;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return ((h >>> 0) % 10000) / 10000;
+    }
+
+    function buildLayout() {
+      const prevPos = new Map(simNodes.map(n => [n.id, { x: n.x, y: n.y, z: n.z }]));
+      const radius = Math.min(W, H) * 0.31;
+      simNodes = rawGraph.nodes.map((n, idx) => {
+        const old = prevPos.get(n.id);
+        let x, y, z;
+        if (old) {
+          ({ x, y, z } = old);
+        } else {
+          const meta = LAYER_META[n.layer] || LAYER_META.semantic;
+          const isDorm = n.status === 'dormant' || n.status === 'superseded';
+          const spread = isDorm ? 1.28 : 0.72;
+          const theta = hashNum(n.id, 11) * Math.PI * 2;
+          const phi = Math.acos(2 * hashNum(n.id, 29) - 1);
+          const rad = (0.35 + hashNum(n.id, 47) * 0.65) * radius * spread;
+          x = meta.lobe[0] * radius * 0.62 + Math.sin(phi) * Math.cos(theta) * rad * 0.68;
+          y = meta.lobe[1] * radius * 0.62 + Math.sin(phi) * Math.sin(theta) * rad * 0.68;
+          z = meta.lobe[2] * radius * 0.62 + Math.cos(phi) * rad * 0.68;
+        }
+        return { ...n, x, y, z, sx: 0, sy: 0, sr: 6, depth: 0 };
+      });
+      simMap = new Map(simNodes.map(n => [n.id, n]));
+    }
+
+    function isNodeVisible(n) {
+      if (activeFilter === 'all') return n.status !== 'superseded';
+      if (activeFilter === 'dormant') return n.status === 'dormant';
+      if (activeFilter === 'pending') return n.status === 'pending';
+      return n.layer === activeFilter && n.status === 'active';
+    }
+
+    function nodeColor(n) {
+      if (n.status === 'dormant') return '#64748b';
+      if (n.status === 'pending') return '#fb7185';
+      if (n.status === 'superseded') return '#475569';
+      return (LAYER_META[n.layer] || LAYER_META.semantic).color;
+    }
+
+    function project(x, y, z) {
+      const cy = Math.cos(rotY), sy = Math.sin(rotY);
+      const cx = Math.cos(rotX), sx = Math.sin(rotX);
+      const x1 = x * cy - z * sy;
+      const z1 = x * sy + z * cy;
+      const y2 = y * cx - z1 * sx;
+      const z2 = y * sx + z1 * cx;
+      const fov = 560;
+      const scale = (fov / (fov + z2 + 240)) * zoom;
+      return { sx: W / 2 + x1 * scale, sy: H / 2 + y2 * scale + 10, scale, z2 };
+    }
+
+    function firePulsesFrom(nodeId) {
+      for (const e of rawGraph.edges) {
+        if (e.src_id === nodeId || e.dst_id === nodeId) {
+          pulses.push({
+            from: nodeId,
+            to: e.src_id === nodeId ? e.dst_id : e.src_id,
+            t: 0,
+            speed: 0.022 + Math.random() * 0.014,
+            color: nodeColor(simMap.get(nodeId) || { layer: 'semantic', status: 'active' })
+          });
+        }
+      }
+    }
+
+    function drawNebulaCloud(cx, cy, r, colorHex, alpha) {
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, colorHex + Math.round(alpha * 255).toString(16).padStart(2, '0'));
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    let frame = 0;
+    function render() {
+      frame++;
+      if (autoSpin && !dragging) rotY += 0.0024;
+      ctx.clearRect(0, 0, W, H);
+
+      // 1. Twinkling deep-space stars
+      for (const s of stars) {
+        const tw = 0.55 + 0.45 * Math.sin(frame * s.sp + s.x * 40);
+        ctx.fillStyle = `rgba(226, 232, 240, ${(s.a * tw).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. Volumetric Brain-Lobe Nebula Glows
+      const rad = Math.min(W, H) * 0.31;
+      for (const key of Object.keys(LAYER_META)) {
+        const m = LAYER_META[key];
+        const p = project(m.lobe[0] * rad * 0.62, m.lobe[1] * rad * 0.62, m.lobe[2] * rad * 0.62);
+        drawNebulaCloud(p.sx, p.sy, 130 * zoom * Math.max(0.6, p.scale), m.color, 0.095);
+      }
+
+      // 3. Project all visible nodes
+      const visible = [];
+      for (const n of simNodes) {
+        if (!isNodeVisible(n)) continue;
+        const p = project(n.x, n.y, n.z);
+        n.sx = p.sx; n.sy = p.sy; n.depth = p.z2; n.scale = p.scale;
+        const baseR = 5.5 + (n.importance * 5.5) + (n.retention * 3.5);
+        n.sr = Math.max(3.5, baseR * p.scale);
+        visible.push(n);
+      }
+      const visSet = new Set(visible.map(n => n.id));
+
+      // 4. Draw Synaptic Edges
+      for (const e of rawGraph.edges) {
+        if (!visSet.has(e.src_id) || !visSet.has(e.dst_id)) continue;
+        const a = simMap.get(e.src_id), b = simMap.get(e.dst_id);
+        const isHi = selectedId && (e.src_id === selectedId || e.dst_id === selectedId);
+        const alpha = isHi ? 0.72 : (0.14 + e.weight * 0.24);
+        ctx.strokeStyle = isHi ? 'rgba(125, 211, 252, 0.78)' : `rgba(148, 163, 184, ${alpha.toFixed(3)})`;
+        ctx.lineWidth = isHi ? 1.8 : (0.6 + e.weight * 0.9);
+        ctx.beginPath();
+        ctx.moveTo(a.sx, a.sy);
+        ctx.lineTo(b.sx, b.sy);
+        ctx.stroke();
+      }
+
+      // 5. Animated Neural Pulses
+      for (let i = pulses.length - 1; i >= 0; i--) {
+        const pl = pulses[i];
+        pl.t += pl.speed;
+        if (pl.t >= 1) { pulses.splice(i, 1); continue; }
+        const a = simMap.get(pl.from), b = simMap.get(pl.to);
+        if (!a || !b) continue;
+        const px = a.sx + (b.sx - a.sx) * pl.t;
+        const py = a.sy + (b.sy - a.sy) * pl.t;
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = pl.color;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // 6. Depth-sorted Nebula Memory Nodes
+      visible.sort((a, b) => b.depth - a.depth);
+      for (const n of visible) {
+        const col = nodeColor(n);
+        const isMatch = !matchedIds || matchedIds.has(n.id);
+        const isSel = n.id === selectedId;
+        const dim = isMatch ? 1.0 : 0.2;
+
+        // Outer halo
+        const haloR = n.sr * (isSel ? 3.4 : 2.3);
+        const grad = ctx.createRadialGradient(n.sx, n.sy, n.sr * 0.2, n.sx, n.sy, haloR);
+        grad.addColorStop(0, col + (isSel ? 'aa' : (isMatch ? '66' : '1a')));
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, haloR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Core star sphere
+        ctx.globalAlpha = dim * (0.45 + 0.55 * n.retention);
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, n.sr, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bright white nucleus
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(n.sx - n.sr * 0.22, n.sy - n.sr * 0.22, n.sr * 0.36, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pinned golden orbital ring
+        if (n.pinned) {
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(n.sx, n.sy, n.sr + 4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // Selection ring
+        if (isSel) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(n.sx, n.sy, n.sr + 7 + Math.sin(frame * 0.12) * 1.5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Node label
+        if (isMatch && (n.scale > 0.72 || isSel || n.pinned)) {
+          ctx.globalAlpha = Math.min(1, dim * (0.62 + n.scale * 0.38));
+          ctx.font = `${isSel ? '600 ' : ''}${Math.max(10, Math.round(11 * n.scale))}px -apple-system, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillStyle = isSel ? '#ffffff' : '#cbd5e1';
+          const label = n.title.length > 13 ? n.title.slice(0, 12) + '…' : n.title;
+          ctx.fillText(label, n.sx, n.sy + n.sr + 14);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    // Touch & Pointer Interaction
+    function pickNode(px, py) {
+      let best = null, bestDist = 28;
+      for (const n of simNodes) {
+        if (!isNodeVisible(n)) continue;
+        const d = Math.hypot(n.sx - px, n.sy - py);
+        if (d < Math.max(bestDist, n.sr + 12)) {
+          bestDist = d; best = n;
+        }
+      }
+      return best;
+    }
+
+    canvas.addEventListener('pointerdown', e => {
+      dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      if (Math.hypot(dx, dy) > 4) moved = true;
+      rotY += dx * 0.007;
+      rotX = Math.max(-1.25, Math.min(1.25, rotX + dy * 0.007));
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('pointerup', e => {
+      if (!dragging) return;
+      dragging = false;
+      if (!moved) {
+        const hit = pickNode(e.clientX, e.clientY);
+        if (hit) openNodeDetail(hit.id);
+        else selectedId = null;
+      }
+    });
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      zoom = Math.max(0.5, Math.min(2.4, zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+    }, { passive: false });
+
+    // API calls
+    async function loadGraph() {
+      const res = await fetch('/api/graph');
+      rawGraph = await res.json();
+      buildLayout();
+      const st = rawGraph.stats;
+      document.getElementById('telemetry').textContent =
+        `星体 ${st.total}（活跃 ${st.active} / 沉睡 ${st.dormant}）· 突触 ${st.edges} · 平均保持率 ${Math.round((st.avg_retention || 0) * 100)}%`;
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    document.querySelectorAll('.sheet-backdrop').forEach(el => {
+      el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
+    });
+
+    async function openNodeDetail(id) {
+      selectedId = id;
+      firePulsesFrom(id);
+      const res = await fetch(`/api/memories/${encodeURIComponent(id)}`);
+      if (!res.ok) return;
+      const m = await res.json();
+      const meta = LAYER_META[m.layer] || LAYER_META.semantic;
+      const retPct = Math.round(m.retention * 100);
+      const tagsHtml = (m.tags || []).map(t => `<span class="badge">#${escapeHtml(t)}</span>`).join('');
+      const neighHtml = (m.neighbors || []).length
+        ? m.neighbors.map(nb =>
+            `<span class="neighbor-chip" onclick="openNodeDetail('${nb.peer_id}')">⚡ ${escapeHtml(nb.peer_title)} (${Math.round(nb.weight * 100)}%)</span>`
+          ).join('')
+        : '<span style="font-size:12px;color:var(--muted);">暂无突触连接（点击睡眠巩固可自动发现关联）</span>';
+
+      document.getElementById('detailContent').innerHTML = `
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <h3 class="sheet-title">${m.pinned ? '📌 ' : ''}${escapeHtml(m.title)}</h3>
+          <button class="close-x" onclick="closeModal('detailModal')">✕</button>
+        </div>
+        <div class="badge-row">
+          <span class="badge" style="border-color:${meta.color};color:${meta.color};">${meta.name}</span>
+          <span class="badge">${STATUS_NAME[m.status] || m.status}</span>
+          <span class="badge">回忆 ${m.recall_count} 次</span>
+          <span class="badge">重要度 ${Math.round(m.importance * 100)}%</span>
+          ${tagsHtml}
+        </div>
+        <div class="ret-bar-wrap">
+          <div class="ret-label">
+            <span>艾宾浩斯实时记忆保持率 R(t)</span>
+            <strong style="color:${retPct > 60 ? '#38bdf8' : '#fbbf24'}">${retPct}%</strong>
+          </div>
+          <div class="ret-bar">
+            <div class="ret-fill" style="width:${retPct}%;background:linear-gradient(90deg,${meta.color},#38bdf8);"></div>
+          </div>
+        </div>
+        <div class="content-box">${escapeHtml(m.content)}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:6px;">关联突触节点（点击跳转）：</div>
+        <div class="neighbors">${neighHtml}</div>
+        <div class="actions-row">
+          <button class="act-btn good" onclick="doRecall('${m.id}')">⚡ 强化回忆 (+1)</button>
+          <button class="act-btn warn" onclick="doTogglePin('${m.id}', ${!m.pinned})">${m.pinned ? '取消钉选' : '📌 钉选防遗忘'}</button>
+          ${m.status === 'pending' ? `<button class="act-btn good" onclick="doApprove('${m.id}')">✓ 审核通过</button>` : ''}
+          <button class="act-btn danger" onclick="doDelete('${m.id}')">删除</button>
+        </div>
+      `;
+      openModal('detailModal');
+    }
+
+    async function doRecall(id) {
+      await fetch(`/api/memories/${encodeURIComponent(id)}/recall`, { method: 'POST' });
+      await loadGraph();
+      firePulsesFrom(id);
+      toast('已触发间隔重复强化，记忆稳定性提升！');
+      openNodeDetail(id);
+    }
+
+    async function doTogglePin(id, pin) {
+      await fetch(`/api/memories/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pinned: pin })
+      });
+      await loadGraph();
+      toast(pin ? '已钉选为核心记忆（保持率锁定 100%）' : '已取消钉选');
+      openNodeDetail(id);
+    }
+
+    async function doApprove(id) {
+      await fetch(`/api/memories/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'active' })
+      });
+      await loadGraph();
+      toast('审核通过，已激活并纳入活跃星云！');
+      openNodeDetail(id);
+    }
+
+    async function doDelete(id) {
+      await fetch(`/api/memories/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      selectedId = null;
+      closeModal('detailModal');
+      await loadGraph();
+      toast('记忆节点已移除');
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    // Controls
+    document.getElementById('filterPills').addEventListener('click', e => {
+      const btn = e.target.closest('.pill');
+      if (!btn) return;
+      document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      activeFilter = btn.dataset.filter;
+    });
+
+    const searchInput = document.getElementById('searchInput');
+    const clearSearch = document.getElementById('clearSearch');
+    let searchTimer = null;
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim();
+      clearSearch.style.display = q ? 'block' : 'none';
+      clearTimeout(searchTimer);
+      if (!q) { matchedIds = null; return; }
+      searchTimer = setTimeout(async () => {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&limit=15`);
+        const data = await res.json();
+        matchedIds = new Set((data.results || []).map(r => r.id));
+        if (data.results && data.results.length) {
+          firePulsesFrom(data.results[0].id);
+          toast(`命中 ${data.results.length} 条记忆（含突触联想）`);
+        } else {
+          toast('未找到匹配记忆');
+        }
+      }, 220);
+    });
+    clearSearch.addEventListener('click', () => {
+      searchInput.value = ''; clearSearch.style.display = 'none'; matchedIds = null;
+    });
+
+    document.getElementById('btnZoomIn').onclick = () => { zoom = Math.min(2.4, zoom * 1.18); };
+    document.getElementById('btnZoomOut').onclick = () => { zoom = Math.max(0.5, zoom * 0.84); };
+    document.getElementById('btnReset').onclick = () => { rotY = 0.3; rotX = 0.22; zoom = 1.0; selectedId = null; matchedIds = null; };
+
+    document.getElementById('inImportance').oninput = e => {
+      document.getElementById('impVal').textContent = e.target.value;
+    };
+    document.getElementById('btnAdd').onclick = () => openModal('addModal');
+    document.getElementById('btnSubmitAdd').onclick = async () => {
+      const title = document.getElementById('inTitle').value.trim();
+      const content = document.getElementById('inContent').value.trim();
+      if (!title || !content) { toast('请填写标题和记忆内容'); return; }
+      const res = await fetch('/api/memories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title, content,
+          layer: document.getElementById('inLayer').value,
+          importance: parseFloat(document.getElementById('inImportance').value),
+          tags: document.getElementById('inTags').value,
+          pinned: document.getElementById('inPin').checked,
+          status: document.getElementById('inPending').checked ? 'pending' : 'active'
+        })
+      });
+      if (res.ok) {
+        const item = await res.json();
+        document.getElementById('inTitle').value = '';
+        document.getElementById('inContent').value = '';
+        document.getElementById('inTags').value = '';
+        closeModal('addModal');
+        await loadGraph();
+        selectedId = item.id;
+        firePulsesFrom(item.id);
+        toast('新神经元记忆已写入星云！');
+      }
+    };
+
+    document.getElementById('btnConsolidate').onclick = async () => {
+      const res = await fetch('/api/consolidate', { method: 'POST' });
+      const data = await res.json();
+      await loadGraph();
+      simNodes.slice(0, 6).forEach(n => firePulsesFrom(n.id));
+      toast(`睡眠巩固完成：沉睡 ${data.dormant_moved} / 晋升 ${data.promoted_count} / 突触 ${data.edges_created}`);
+    };
+
+    document.getElementById('btnStats').onclick = () => {
+      const st = rawGraph.stats;
+      const ly = st.layers || {};
+      document.getElementById('statsContent').innerHTML = `
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <h3 class="sheet-title">🧠 人类记忆大脑仪表盘</h3>
+          <button class="close-x" onclick="closeModal('statsModal')">✕</button>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-val">${st.total || 0}</div><div class="stat-lbl">总记忆星体</div></div>
+          <div class="stat-card"><div class="stat-val">${Math.round((st.avg_retention || 0) * 100)}%</div><div class="stat-lbl">平均保持率</div></div>
+          <div class="stat-card"><div class="stat-val">${st.edges || 0}</div><div class="stat-lbl">突触关联边</div></div>
+        </div>
+        <div class="badge-row">
+          <span class="badge" style="color:var(--working)">工作记忆 ${ly.working || 0}</span>
+          <span class="badge" style="color:var(--episodic)">情景记忆 ${ly.episodic || 0}</span>
+          <span class="badge" style="color:var(--semantic)">语义记忆 ${ly.semantic || 0}</span>
+          <span class="badge" style="color:var(--procedural)">程序记忆 ${ly.procedural || 0}</span>
+          <span class="badge" style="color:var(--dormant)">沉睡区 ${st.dormant || 0}</span>
+          <span class="badge" style="color:var(--pending)">待审核 ${st.pending || 0}</span>
+        </div>
+        <div class="content-box" style="font-size:12.5px;">
+<b>融合架构说明（零外部依赖 · 本地 SQLite）：</b>
+• <b>忆枢 Memory Lattice</b>：工作记忆 48h 窗口 + 艾宾浩斯遗忘曲线 + 沉睡区自动归档 + 待审核中心 + 3D 星云可视化
+• <b>海马体-皮层巩固</b>：高频回忆自动晋升为长期语义记忆，按需召回防 Token 爆炸
+• <b>Graphiti (Zep)</b>：双时态演化链（<code>superseded_by</code> 记录事实变迁）
+• <b>Letta + Cognee</b>：四层人类记忆脑区 + 中英文混合 BM25/Bi-gram + 图谱一跳扩散联想召回
+        </div>
+      `;
+      openModal('statsModal');
+    };
+
+    loadGraph().then(() => render());
+  </script>
+</body>
+</html>

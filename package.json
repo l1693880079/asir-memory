@@ -1,0 +1,48 @@
+{
+  "name": "asir-memory",
+  "version": "1.0.0",
+  "description": "Zero-dependency bionic cognitive memory engine & MCP server for AI agents — Ebbinghaus forgetting curve, 4-layer promotion ladder, Chinese-English cross-lingual recall, 2-hop synaptic graph diffusion, and honest ablation benchmarks.",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./layers": "./src/layers.mjs",
+    "./distill": "./src/distill.mjs",
+    "./pinyin": "./src/pinyin.mjs"
+  },
+  "bin": {
+    "asir-memory": "./bin/asir-memory.mjs",
+    "asir-memory-mcp": "./bin/mcp-server.mjs"
+  },
+  "scripts": {
+    "start": "node ./bin/asir-memory.mjs",
+    "mcp": "node ./bin/mcp-server.mjs",
+    "ui": "node ./ui/server.mjs",
+    "test": "node ./benchmarks/run-eval.mjs",
+    "bench": "node ./benchmarks/run-eval.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "ai-memory",
+    "agent-memory",
+    "mcp",
+    "model-context-protocol",
+    "ebbinghaus",
+    "knowledge-graph",
+    "claude-code",
+    "cursor",
+    "bionic-memory",
+    "zero-dependency",
+    "chinese-nlp",
+    "local-first"
+  ],
+  "license": "MIT",
+  "dependencies": {},
+  "homepage": "https://github.com/l1693880079/asir-memory#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/l1693880079/asir-memory.git"
+  }
+}
