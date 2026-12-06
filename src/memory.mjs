@@ -239,7 +239,17 @@ export function createMemory(opts = {}) {
   function load() {
     try {
       const j = JSON.parse(readFileSync(file, "utf8"));
-      if (Array.isArray(j.neurons)) state = { v: 1, updated: j.updated || 0, neurons: j.neurons, hippo: [], working: [], lastPatrol: 0 };
+      if (Array.isArray(j.neurons)) {
+        state = {
+          ...j,
+          v: j.v || 1,
+          updated: j.updated || 0,
+          neurons: j.neurons,
+          hippo: Array.isArray(j.hippo) ? j.hippo : [],
+          working: Array.isArray(j.working) ? j.working : [],
+          lastPatrol: Number(j.lastPatrol || 0),
+        };
+      }
       // 迁移：早期记录没有 state 字段，严格比较 state==="active" 会把它们整批漏掉
       for (const n of state.neurons || []) if (!n.state) n.state = "active";
     } catch { /* 首次运行 */ }
